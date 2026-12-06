@@ -1,0 +1,265 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Turbo Alley</title>
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+body {
+    background: #111827;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+}
+canvas {
+    width: 800px;
+    max-width: 95vw;
+    border: 3px solid #f59e0b;
+    border-radius: 10px;
+}
+</style>
+</head>
+<body>
+<canvas id="game" width="800" height="400"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let player = {
+    x: 80,
+    y: 300,
+    width: 40,
+    height: 50,
+    velocity: 0,
+    jumping: false
+};
+
+let obstacles = [];
+let score = 0;
+let gameOver = false;
+let frame = 0;
+const ground = 350;
+
+function jump() {
+    if (gameOver) {
+        restart();
+        return;
+    }
+
+    if (!player.jumping) {
+        player.velocity = -15;
+        player.jumping = true;
+    }
+}
+
+document.addEventListener("keydown", e => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        jump();
+    }
+    if (e.code === "KeyR" && gameOver) restart();
+});
+
+canvas.addEventListener("click", jump);
+
+function restart() {
+    player.y = 300;
+    player.velocity = 0;
+    player.jumping = false;
+    obstacles = [];
+    score = 0;
+    frame = 0;
+    gameOver = false;
+}
+
+function drawBackground() {
+    ctx.fillStyle = "#172033";
+    ctx.fillRect(0, 0, 800, 400);
+
+    ctx.fillStyle = "#25334a";
+    for (let i = 0; i < 800; i += 100) {
+        let h = 100 + (i * 7 % 100);
+        ctx.fillRect(i, ground - h, 75, h);
+
+        ctx.fillStyle = "#fbbf24";
+        for (let j = 15; j < h - 10; j += 30) {
+            ctx.fillRect(i + 15, ground - h + j, 10, 12);
+            ctx.fillRect(i + 45, ground - h + j, 10, 12);
+        }
+        ctx.fillStyle = "#25334a";
+    }
+
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, ground, 800, 50);
+
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillRect(0, ground, 800, 4);
+
+    ctx.fillStyle = "#64748b";
+    for (let i = 0; i < 800; i += 100) {
+        let x = (i - frame * 6 % 100 + 100) % 800;
+        ctx.fillRect(x, ground + 25, 50, 4);
+    }
+}
+
+function drawPlayer() {
+    const x = player.x;
+    const y = player.y;
+    const running = !player.jumping;
+    const swing = running ? Math.sin(frame * 0.3) * 8 : 0;
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    ctx.fillStyle = "#f97316";
+    ctx.beginPath();
+    ctx.arc(x + 20, y + 10, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fef3c7";
+    ctx.beginPath();
+    ctx.arc(x + 24, y + 8, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#f97316";
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y + 25);
+    ctx.lineTo(x + 18, y + 39);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 7;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 18, y + 29);
+    ctx.lineTo(x + 7 - swing, y + 37);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 18, y + 29);
+    ctx.lineTo(x + 30 + swing, y + 35);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = 8;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 18, y + 39);
+    ctx.lineTo(x + 10 + swing, y + 49);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 18, y + 39);
+    ctx.lineTo(x + 30 - swing, y + 49);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 5;
+
+    ctx.beginPath();
+    ctx.moveTo(x + 10 + swing, y + 49);
+    ctx.lineTo(x + 2 + swing, y + 49);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(x + 30 - swing, y + 49);
+    ctx.lineTo(x + 38 - swing, y + 49);
+    ctx.stroke();
+}
+
+function update() {
+    if (gameOver) return;
+
+    frame++;
+
+    player.velocity += 0.7;
+    player.y += player.velocity;
+
+    if (player.y >= ground - player.height) {
+        player.y = ground - player.height;
+        player.velocity = 0;
+        player.jumping = false;
+    }
+
+    if (frame % 90 === 0) {
+        obstacles.push({
+            x: canvas.width,
+            y: ground - 40,
+            width: 30,
+            height: 40
+        });
+    }
+
+    obstacles.forEach(obstacle => {
+        obstacle.x -= 6;
+
+        if (
+            player.x + 32 > obstacle.x &&
+            player.x + 8 < obstacle.x + obstacle.width &&
+            player.y + 49 > obstacle.y
+        ) {
+            gameOver = true;
+        }
+    });
+
+    obstacles = obstacles.filter(o => o.x + o.width > 0);
+    score++;
+}
+
+function draw() {
+    drawBackground();
+
+    ctx.fillStyle = "#ef4444";
+    obstacles.forEach(o => {
+        ctx.fillRect(o.x, o.y, o.width, o.height);
+        ctx.fillStyle = "#fca5a5";
+        ctx.fillRect(o.x + 6, o.y + 7, 8, 7);
+        ctx.fillStyle = "#ef4444";
+    });
+
+    drawPlayer();
+
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "bold 25px Arial";
+    ctx.fillText("TURBO ALLEY", 20, 38);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "20px Arial";
+    ctx.fillText("Score: " + Math.floor(score / 5), 650, 38);
+
+    if (gameOver) {
+        ctx.fillStyle = "rgba(0,0,0,0.75)";
+        ctx.fillRect(0, 0, 800, 400);
+
+        ctx.fillStyle = "#fbbf24";
+        ctx.font = "bold 46px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("GAME OVER", 400, 175);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "22px Arial";
+        ctx.fillText("Press R or click to play again", 400, 220);
+        ctx.textAlign = "left";
+    }
+}
+
+function gameLoop() {
+    update();
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
